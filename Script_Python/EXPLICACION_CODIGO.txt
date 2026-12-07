@@ -1,0 +1,537 @@
+EXPLICACIÓN TÉCNICA DEL PROGRAMA DE RECONSTRUCCIÓN MARISCAL
+Proyecto académico de Métodos Numéricos
+Fecha de la explicación: 16 de noviembre de 2026
+
+1 DE 8. QUÉ RESUELVE EL PROGRAMA Y QUÉ SE OBTUVO
+
+El archivo reconstruccion_mariscal.py es el programa principal. Su función es
+reconstruir una serie histórica, conservando los datos disponibles del CSV
+original y completando únicamente celdas vacías de estas siete variables:
+temperatura (temp), humedad relativa (rhum), velocidad (wspd), dirección del
+viento (wdir), presión al nivel del mar (pres), nubosidad (cldc) y precipitación
+horaria (prcp). No utiliza algoritmos de machine learning.
+
+Las doce columnas permanecen, en este orden:
+time, temp, rhum, prcp, snwd, wdir, wspd, wpgt, pres, tsun, cldc, coco.
+
+“Dataset completo” significa que las siete variables seleccionadas quedan
+completas. No significa que las doce columnas estén libres de vacíos. snwd,
+wpgt, tsun y coco mantienen todos sus valores y vacíos originales. Tampoco
+se cambia una temperatura disponible por una estimación supuestamente mejor.
+
+El archivo original tiene 70.129 filas de datos leídas, una totalmente vacía.
+Al excluir esa fila quedan 70.128 horas, desde 12-nov-2018 00:00 UTC hasta
+11-nov-2026 23:00 UTC. La reconstrucción ejecutada registró 100.761 celdas
+faltantes y completó las 100.761, sin modificar observaciones disponibles.
+
+Distribución exacta registrada en resultados/auditoria_final.json:
+
+Variable     Vacíos iniciales    Procedimiento efectivamente aplicado
+temp                 1.131      17 Lagrange; 1.114 ERA5 directo
+rhum                 3.397      1.854 lineal; 1.543 IFS aditivo con límites
+wspd                     5      5 lineal
+wdir                 2.933      122 circular; 2.811 ERA5 directo
+pres                28.383      609 lineal; 27.774 IFS directo
+cldc                32.603      32.603 ERA5 convertido a octas
+prcp                32.309      32.309 IFS directo
+TOTAL              100.761      Cero vacíos finales en las siete variables
+
+La corrección de velocidad fue seleccionada en la validación de fuentes,
+pero los cinco vacíos reales de velocidad se resolvieron por interpolación.
+Por tanto, ninguna celda final de wspd necesitó IFS corregido. Seleccionar
+una fuente de respaldo y utilizarla efectivamente son cosas diferentes.
+
+La huella SHA-256 de la entrada es:
+9418a42d0e0bf7cbd7eb506dfd0850a71007bbeb849c0a3d681551013dd04090
+
+La huella del resultado registrado es:
+67856a0bbea3831796fee994f5b7bcf7c865c9bc961a02e20fd7aa4e974ef823
+
+Estos identificadores permiten comprobar qué archivos se usaron y cuál se
+produjo. No son una medida de exactitud meteorológica. El CSV de Meteostat
+no incluye indicadores de procedencia por celda: la referencia disponible
+puede combinar observaciones y estimaciones del proveedor. No se acredita
+con estos archivos que cada referencia sea una lectura instrumental pura.
+
+
+2 DE 8. PREPARACIÓN Y REPRODUCCIÓN
+
+Dependencias de cálculo: Python, NumPy y pandas. Las descargas utilizan
+urllib y el procesamiento auxiliar usa módulos de la biblioteca estándar:
+argparse, pathlib, hashlib, io, json, concurrent.futures y time. Los módulos
+no son métodos adicionales de reconstrucción; gestionan archivos y consultas.
+
+La ejecución registrada empleó NumPy 2.3.5 y pandas 3.0.1. Para reproducir de
+forma estricta conviene conservar estas versiones y las respuestas de la API.
+Las operaciones matemáticas son explícitas: no se invoca una biblioteca que
+resuelva automáticamente toda la interpolación ni un modelo de aprendizaje.
+
+Instalación en un entorno de trabajo preparado por el usuario:
+
+python -m pip install numpy pandas
+
+Estructura mínima para reproducir desde los datos conservados:
+
+implementacion_mariscal/
+    reconstruccion_mariscal.py
+    fuentes/
+        DataSet_Orginal_Mariscal.csv
+        era5.csv
+        ifs.csv
+        era5_metadata.json
+        ifs_metadata.json
+        era5_2018_raw.json ... era5_2026_raw.json
+        ifs_2018_raw.json  ... ifs_2026_raw.json
+
+Hay 18 respuestas anuales JSON: nueve de ERA5 y nueve de IFS, más dos JSON
+de metadatos. Son 20 JSON en total. Los dos CSV externos son era5.csv e
+ifs.csv; el tercer CSV de fuentes es la copia del original. Las respuestas
+conservadas evitan depender de revisiones posteriores del servicio.
+
+Ejecutar el siguiente comando desde implementacion_mariscal, usando una
+carpeta de salida que todavía NO exista:
+
+python reconstruccion_mariscal.py --original "fuentes/DataSet_Orginal_Mariscal.csv" --fuentes "fuentes" --salida "resultados_reproduccion_01"
+
+El programa reconstruye al ejecutarse como programa principal. A diferencia
+del antiguo script de planificación, este programa definitivo no requiere
+una bandera --ejecutar. Tampoco la acepta: sus argumentos se explican abajo.
+Importar el módulo no activa el proceso porque main está protegido por la
+condición if __name__ == '__main__'.
+
+Argumentos:
+--original: ubicación del CSV original, cuya huella debe coincidir.
+--fuentes: carpeta que contiene los dos CSV externos y, si se descargan,
+           las respuestas y los metadatos.
+--salida: carpeta NUEVA para los resultados. Si existe, se detiene para
+          evitar sobrescribir otra ejecución.
+--descargar: prepara o reconstruye las fuentes y después ejecuta el proceso.
+--solo-descargar: prepara las fuentes y termina sin reconstruir el dataset.
+
+Ejemplo que prepara fuentes y luego reconstruye:
+
+python reconstruccion_mariscal.py --original "fuentes/DataSet_Orginal_Mariscal.csv" --fuentes "fuentes" --salida "resultados_reproduccion_02" --descargar
+
+Ejemplo para preparar únicamente fuentes:
+
+python reconstruccion_mariscal.py --fuentes "fuentes" --solo-descargar
+
+La descarga reutiliza un JSON anual existente. --descargar no significa
+forzar su actualización: conserva la reproducibilidad de la caché. Cuando
+un JSON falta, se solicita al servicio. Una consulta nueva puede tener
+revisiones o disponibilidad distintas; debe guardarse como otra evidencia.
+
+
+3 DE 8. FUNCIONES DE LECTURA, DESCARGA Y TRANSFORMACIÓN
+
+descargar_fuentes(carpeta)
+Entrada: ruta de la carpeta de fuentes.
+Operación: solicita ERA5 y ECMWF IFS por años, entre 2018 y 2026, con los
+límites exactos del proyecto. Fija coordenadas -0,15 y -78,4833, elevación
+2.811 m, timezone=UTC, grados Celsius, km/h y milímetros. Pide tierra y
+selecciona un producto explícito, sin mezcla automática Best Match.
+Salida: JSON anuales, era5.csv, ifs.csv y dos JSON de metadatos.
+
+Para cada producto se abren dos tareas de descarga simultáneas como máximo.
+Una consulta fallida se intenta hasta tres veces, separadas por dos segundos.
+La función interna anual(year) devuelve los datos y sus metadatos: consulta,
+parámetros, huella de la respuesta, unidades y coordenadas devueltas.
+Esas coordenadas representan celdas y pueden diferir del punto solicitado.
+
+Las unidades se comprueban antes de concatenar los años. ERA5 aporta temp,
+wdir y cloud_cover_pct. IFS aporta rhum, wspd, pres y prcp. La nubosidad se
+convierte con floor(8*porcentaje/100 + 0,5): mitad hacia arriba a enteros.
+Por ejemplo, 75% se convertiría en 6 octas. Se conserva también el porcentaje
+externo en era5.csv. No se aplica esa conversión a nubosidades originales,
+que ya están en octas.
+
+leer_original(path)
+Entrada: archivo original evaluado.
+Operación: calcula SHA-256 y exige la huella conocida; lee el CSV como texto;
+elimina solo filas totalmente vacías; interpreta time como UTC y comprueba
+fechas únicas, ordenadas y separadas por una hora. Exige 70.128 filas y doce
+columnas. Crea una segunda representación numérica de las siete variables
+y rechaza infinitos.
+Salida: texto original preservado, tabla numérica indexada en UTC y metadatos.
+
+La doble representación es deliberada. Los números permiten hacer cuentas;
+las cadenas permiten demostrar que una celda original como "15.0" no fue
+reescrita como "15". La fuente no se modifica.
+
+leer_fuentes(carpeta, index)
+Entrada: CSV externos e índice de fechas del original.
+Operación: interpreta time_UTC, rechaza duplicados y usa reindex para unir
+por fecha exacta. No empareja filas por su posición. Cada variable se toma
+del producto acordado. Si falta una hora externa, se conserva NaN.
+Salida: tabla externa con las mismas fechas que la fuente original.
+
+transformar(valores, variable, b=0)
+Entrada: valores externos, variable y corrección candidata.
+Operación: suma b cuando corresponde y aplica la política física final.
+RH: limita a [0,100]. Velocidad: no negativa; si el modelo tiene velocidad
+exactamente cero, conserva cero en vez de fabricar movimiento al añadir b.
+Nubosidad: limita a [0,8] y redondea a entero. Dirección: normaliza al intervalo
+[0,360) y prohíbe b. Precipitación: prohíbe b y convierte un dato negativo
+externo en ausencia, en lugar de lluvia válida.
+Salida: serie candidata tal como sería utilizada, con sus límites incluidos.
+
+El truncamiento no es una corrección oculta. Se evalúa en validación toda la
+composición: corrección más límites más tratamiento de calmas. En nube, b se
+calibra sobre la conversión a octas y la candidata vuelve a redondearse.
+
+particiones(index)
+Entrada: fechas UTC. Salida: tres máscaras booleanas.
+Calibración: fechas anteriores a 01-ene-2023.
+Validación: 01-ene-2023 a 31-dic-2024.
+Prueba: desde 01-ene-2025, hasta el final del dataset.
+No se eligen los cortes después de mirar cuál da mejores errores.
+
+
+4 DE 8. CORRECCIÓN ADITIVA POR MÍNIMOS CUADRADOS
+
+calibrar_correcciones(original, externo)
+Entradas: dos tablas alineadas en UTC.
+Operación: calcula una b por variable escalar, compara fuente directa y
+corregida sobre los mismos pares finitos, y selecciona con validación.
+Salidas: tabla de coeficientes, métricas por partición, nombre elegido por
+variable y series externas ya transformadas.
+
+Desarrollo matemático
+
+Sea O_i el valor disponible de Meteostat y E_i el externo a la misma hora.
+La candidata aditiva es C_i = E_i + b. Para encontrar b se minimiza:
+
+S(b) = suma_i [O_i - (E_i + b)]²
+dS/db = -2 suma_i [O_i - E_i - b]
+0 = -2 suma_i (O_i - E_i) + 2 n b
+b = suma_i(O_i - E_i) / n
+d²S/db² = 2 n > 0, cuando n > 0.
+
+La derivada cero identifica un punto estacionario y la segunda derivada
+positiva confirma que es el mínimo de ese ajuste constante. El signo es
+importante: b positiva aumenta el externo; b negativa lo reduce. Si se
+definiera sesgo como externo menos original, habría que restarlo, no sumarlo.
+
+En el cálculo registrado, para RH se obtuvo b = -11,127599 puntos porcentuales
+con 36.262 pares de calibración. La interpretación es que IFS fue, en promedio,
+más húmedo que la referencia de calibración. La candidata resta esos puntos.
+Ejemplo ilustrativo, no una nueva celda calculada: si IFS diera 10%, la suma
+sería negativa y el candidato físico quedaría en 0%; con 70% quedaría cerca
+de 58,8724%. El programa mide también esa operación limitada en validación.
+
+Para velocidad se obtuvo b = +4,641192 km/h. Una calma modelada de 0 km/h
+permanece 0. Este tratamiento específico significa que el candidato físico
+no es una recta pura en todos sus valores. La b media minimiza el problema
+aditivo SIN límites; no se afirma que minimice otro problema truncado. La
+ventaja de la transformación final se verifica empíricamente después.
+
+Regla de aceptación
+
+Se acepta la corrección solo si, en 2023-2024:
+  a) existe muestra y ambas candidatas tienen el mismo n;
+  b) MAE corregido es menor que MAE directo;
+  c) RMSE corregido no es mayor que RMSE directo.
+
+Prueba 2025-2026 no ajusta b ni decide si se corrige. Un sesgo de entrenamiento
+cercano a cero no demostraría mejora fuera de muestra.
+
+Resultados de validación de fuentes coincidentes:
+
+Variable       b calibrada      MAE directo    MAE candidato    Selección
+temp           +1,914376 °C        1,789479         2,181761     directo
+rhum          -11,127599 pp       18,674889        14,588746     corregido
+wspd           +4,641192 km/h      6,344558         4,197027     corregido
+pres           -0,808839 hPa       0,698800         0,738470     directo
+cldc           -1,510789 octas     1,613372         2,048108     directo
+
+RH mejoró MAE 21,8804% y velocidad 33,8484% en esa validación. Dirección y
+precipitación no reciben corrección aditiva escalar. No debe informarse b=0
+como si se hubiera estimado una corrección en esas dos variables: no aplica.
+
+coeficientes_correccion.csv registra b, n y primera/última fecha de calibración.
+El campo ajustes_fisicos_calibracion cuenta diferencias introducidas por la
+transformación sobre valores externos finitos del período, no solo los pares
+originales usados para ajustar b. Incluye redondeo de nube: 36.264 en cldc no
+significa 36.264 observaciones de nube físicamente imposibles.
+
+
+5 DE 8. FUNCIONES MATEMÁTICAS Y DETECCIÓN DE HUECOS
+
+detectar_huecos(y)
+Entrada: vector original con NaN donde falta información.
+Operación: crea la máscara np.isnan(y), añade False a ambos lados y calcula
+cambios con diff. Un cambio +1 marca el inicio; -1 marca el fin exclusivo.
+Salida: pares (inicio, fin). La duración es fin-inicio. El último índice vacío
+es fin-1. El extremo original posterior, si existe, está en fin.
+
+interpolacion_lineal(x0,y0,x1,y1,x)
+Entradas: dos observaciones originales y las horas a estimar.
+Operación: calcula m=(y1-y0)/(x1-x0) y y=y0+m(x-x0), explícitamente.
+Valida x1>x0, extremos finitos y que las consultas estén dentro del intervalo.
+Salida: vector interpolado. Se rechaza extrapolar.
+
+En un hueco de L horas se usan x0=-1, x1=L y consultas x=0,...,L-1. Así, entre
+el dato anterior y el posterior existen L+1 intervalos horarios. Por ejemplo,
+con dos horas faltantes el divisor temporal es tres, no dos. Es una fuente
+común de errores al programar la fórmula.
+
+elegir_nodos(original, inicio, fin)
+Entrada: vector original y límites del hueco.
+Operación: reúne hasta cuatro datos disponibles anteriores y cuatro posteriores.
+Calcula el centro (inicio+fin-1)/2, ordena candidatos por distancia al centro,
+con empate resuelto por orden temporal, y conserva los cuatro más próximos.
+Salida: índices de los nodos, ordenados por tiempo. En contexto regular
+resultan dos a cada lado. Nunca se seleccionan estimados previos como nodos.
+
+interpolacion_lagrange(x_nodos,y_nodos,x)
+Entradas: cuatro tiempos relativos distintos, sus cuatro valores y consultas.
+Operación explícita:
+  L_j(x) = producto_{k distinto de j} (x-x_k)/(x_j-x_k)
+  P_3(x) = suma_{j=0..3} y_j L_j(x).
+Comprueba cantidad de nodos, unicidad y valores finitos; prohíbe consultar fuera
+del intervalo de los nodos. Los tiempos se desplazan al inicio del hueco para
+no operar con segundos de época de gran magnitud.
+Salida: estimaciones del polinomio cúbico, sin recorte silencioso.
+
+No se asume que un mayor grado sea mejor. Su elección depende del experimento.
+En la reconstrucción se marca si el resultado está fuera de la envolvente
+mínimo-máximo de sus nodos. Esto señala una posible oscilación; no prueba por
+sí solo que la temperatura real fuera imposible y no la modifica a escondidas.
+
+interpolacion_circular(x0,y0,x1,y1,x)
+Entradas: tiempos y direcciones en grados.
+Operación: delta=((y1-y0+180) mod360)-180; interpola linealmente entre y0 y
+y0+delta y normaliza el resultado con mod360. Así, 350° y 10° pasan por norte,
+no por 180°. Si los extremos están separados exactamente 180°, no hay un único
+arco mínimo; el método se rechaza y se recurre a la fuente externa elegida.
+Salida: ángulos en [0,360).
+
+errores(referencia, estimado, circular=False)
+Entrada: parejas de referencia y predicción. Salida habitual: e=estimado-ref.
+Si circular=True, devuelve (e+180) mod360-180. Este error angular mínimo evita
+que una diferencia entre 359° y 1° se considere de 358°.
+
+metricas(error)
+Entrada: errores individuales. Descarta no finitos y devuelve n, MAE=media|e|,
+RMSE=raíz(media e²) y sesgo=media e. Con cero casos devuelve n=0 y métricas
+NaN; no fabrica un cero que parezca precisión perfecta. Las unidades son las
+de la variable: °C, puntos porcentuales, km/h, grados, hPa, octas o mm.
+
+
+6 DE 8. VALIDACIÓN, COMPARACIÓN Y ELECCIÓN DE LAS REGLAS
+
+evaluar(df, max_bloques=200, semilla=20261116)
+Entrada: tabla original, límite de bloques y semilla reproducible.
+Operación: crea huecos artificiales sobre valores conocidos, por variable,
+duración y partición. Cada máscara se evalúa independientemente; no se deja
+que una interpolación de un ensayo suministre datos al siguiente.
+Salida: métricas de interpolación, errores por valor, bloques ocultados y
+disponibilidad de soporte de los huecos reales.
+
+Las duraciones candidatas de temperatura son 2, 3, 4 y 5 h. Para otras variables se
+usan las duraciones realmente presentes dentro de límites exploratorios:
+RH hasta 12 h, velocidad hasta 6 h, dirección hasta 2 h y presión hasta 2 h. Nube y
+lluvia no tienen interpolación temporal candidata en esta implementación.
+
+Temperatura exige cuatro horas originales contiguas a cada lado para lineal
+y Lagrange, de manera que ambos compitan sobre el mismo contexto. Las otras
+variables requieren extremos originales contiguos. En dirección se requieren
+velocidades originales positivas y conocidas, tanto en objetivos como extremos;
+no se compara un ángulo en calma ni el arco exactamente opuesto.
+
+Los bloques de una misma duración y partición se separan para que no se
+solapen, con un margen adicional. Pueden coincidir fechas entre diferentes
+duraciones: son escenarios distintos, no observaciones independientes nuevas.
+Se solicitan hasta 200 bloques por combinación; el número real depende del
+soporte disponible. Semilla fija no elimina dependencia meteorológica entre
+horas; garantiza repetir la selección de casos con el mismo entorno.
+
+comparar_interpolaciones(original, externos_elegidos, nombres)
+Entradas: fuente original y serie externa seleccionada en la etapa anterior.
+Operación: añade la estimación externa a cada objetivo ya ocultado y excluye
+de TODOS los candidatos el objetivo sin cobertura externa. Así, una comparación
+no se beneficia de evaluar menos casos difíciles. Reúne las métricas para
+lineal, Lagrange o circular y la fuente de respaldo sobre los mismos objetivos.
+Salidas: comparación agregada, detalle por valor, máscaras, soporte, reglas
+por variable y duración, y politica_seleccionada.csv.
+
+La regla gana por menor MAE en validación 2023-2024; RMSE resuelve un empate
+de MAE y el nombre del método resuelve un empate final de manera reproducible.
+Esto es diferente de la aceptación de b, que exige además RMSE no creciente.
+La prueba 2025-2026 reporta desempeño posterior y no vuelve a seleccionar.
+
+Inestabilidad encontrada en humedad de 9 y 11 horas
+
+Aunque la validación seleccionó interpolación lineal para ambas duraciones,
+en prueba fue menos precisa que IFS corregido, sobre los mismos objetivos:
+  RH de 9 h: MAE lineal 9,709389 pp frente a 9,388413 pp de IFS corregido.
+  RH de 11 h: MAE lineal 10,934091 pp frente a 9,750498 pp de IFS corregido.
+
+Esta inversión indica que la ventaja de validación no se mantuvo en ese
+período. Las reglas se conservan porque fueron elegidas antes de consultar
+la prueba; cambiarlas ahora por el ganador de prueba convertiría ese tramo
+en otro conjunto de selección. Las dos duraciones requieren validación
+adicional antes de considerar estable la política. Una revisión futura
+deberá justificar una regla nueva y comprobarla en datos independientes,
+sin atribuirle los errores de una prueba ya usada para decidirla.
+
+Reglas que efectivamente ganó la validación:
+temp, 2/3/4/5 h: Lagrange de cuatro nodos.
+rhum, 2/5/6/8/9/11 h: interpolación lineal.
+wspd, 2/3 h: interpolación lineal.
+wdir, 1/2 h: interpolación circular.
+pres, 1/2 h: interpolación lineal.
+Las demás duraciones utilizan la fuente externa previamente seleccionada.
+
+La propuesta inicial lineal 2–4 h y Lagrange 5 h no se impuso: las pruebas de esta
+ejecución seleccionaron Lagrange en las cuatro duraciones de temperatura.
+Una regla ganadora en pseudo-huecos no se aplica a ciegas a un hueco real
+sin el mismo soporte. En particular, los 19 valores cortos de temperatura
+en contexto distinto del validado pasaron a ERA5, no a Lagrange extendido.
+
+El porcentaje de mejora es 100*(MAE_referencia-MAE_metodo)/MAE_referencia.
+Un valor negativo indica empeoramiento. En fuentes coincidentes la referencia
+es externo_directo; en huecos ocultos, la fuente externa elegida. No deben
+mezclarse estos porcentajes como si compartieran siempre la misma referencia.
+No se divide por cero si el MAE de referencia es cero.
+
+
+7 DE 8. RECONSTRUCCIÓN, PRECIPITACIÓN Y CONTROLES
+
+reconstruir(original_texto, original, externo, modelos, nombres, reglas)
+Entradas: representaciones originales, externos y reglas seleccionadas.
+Operación: copia el texto original y recorre SOLO bloques vacíos originales.
+Consulta la regla de su variable y duración; si la interpolación elegida no
+tiene soporte, usa la fuente externa seleccionada y registra el motivo.
+Si tampoco hay dato externo finito, deja pendiente; nunca fabrica cero.
+Salidas: dataset final en memoria, procedencia de cada celda y tabla de bloques.
+
+En temperatura se comprueba otra vez el contexto de cuatro horas por lado.
+En dirección se exige velocidad original positiva en los extremos y dentro
+del intervalo. Por eso una velocidad reconstruida no habilita artificialmente
+otra interpolación de dirección: el control sigue usando la tabla original.
+
+En las 29 filas con velocidad original cero y dirección vacía se incorporó
+la dirección del modelo como valor numérico trazable y se marcó
+direccion_no_interpretable_en_calma=True. No se afirma que ese ángulo sea una
+dirección física medida en una calma. Las direcciones originales disponibles,
+incluidas 646 de 360°, se conservaron textualmente;360° es equivalente a 0°
+solo para cálculo circular.
+
+La procedencia guarda fecha, variable, bloque, duración, método, fuente,
+valor externo sin corregir cuando corresponde, motivo de fallback, estado,
+calma, oscilación de Lagrange, nodos originales y error_real=desconocido.
+Los nodos incluyen tiempo, posición relativa y valor para reproducir la suma.
+
+evaluar_lluvia(original, externo)
+Entradas: lluvia original y modelada horaria, en mm y alineada por UTC.
+Operación: calcula métricas para todas las horas comparables, las lluviosas
+(referencia>0) y las secas (referencia=0). Registra qué proporción tiene lluvia
+modelada. Agrupa por día UTC y compara acumulados solo si existen 24 pares
+original-modelo válidos. Una suma de horas incompletas no se llama total diario.
+Salidas: metricas_precipitacion.csv y acumulados_diarios_comparables.csv.
+
+Open-Meteo ya entrega un total de la hora precedente: no se vuelven a restar
+acumulados consecutivos. Meteostat documenta total horario, pero el CSV no
+acredita por sí solo si su etiqueta es exactamente el extremo derecho del
+intervalo. La alineación por etiqueta y esa limitación quedan declaradas.
+No se mueve la lluvia una hora buscando un error más favorable sin justificarlo.
+
+En prueba se compararon 15.230 horas, con MAE 0,3066 mm. El MAE en 3.396 horas
+lluviosas fue 0,9572 mm. En 524 días completos, MAE diario 4,2716 mm; las sumas
+comparables fueron 3.655,1 mm originales y 4.752,0 mm modelados. Estas discrepancias
+no se convierten en errores conocidos de las horas realmente ausentes.
+
+ejecutar(original_path, fuentes, salida)
+Entradas: rutas de entrada y carpeta NUEVA de resultados.
+Operación: coordina lecturas, correcciones, validación, reconstrucción,
+precipitación y controles de preservación. Escribe resultados y los vuelve
+a leer como texto para comprobar la serialización exacta.
+Salida: metadatos y archivos finales.
+
+Invariantes comprobados: mismas 70.128 filas horarias; mismas doce columnas y
+orden; ningún dato originalmente disponible de ninguna columna cambiado;
+columnas fuera del alcance enteramente intactas; fuente con el mismo SHA-256;
+una fila de procedencia por celda originalmente vacía seleccionada; conteo de
+pendientes visible. La auditoría registrada acredita cero modificaciones y
+cero pendientes finales de las siete variables.
+
+La exportación no es una transacción indivisible: una interrupción del disco
+podría dejar una carpeta parcial. auditoria_final.json se escribe después de
+exportar y releer el resultado, de modo que su presencia identifica el cierre
+correcto de esta ejecución, junto con los controles y huellas que contiene.
+
+
+8 DE 8. ARCHIVOS PARA LA DEFENSA Y CÓMO INTERPRETARLOS
+
+main()
+Entrada: argumentos de línea de comandos definidos con argparse.
+Operación: si se solicita, prepara fuentes; si se pide solo descarga termina;
+en otro caso llama ejecutar. La condición final del archivo activa main solo
+al ejecutarlo como programa. Las constantes VARIABLES, FUENTE, MAPAS y los
+cortes de partición declaran el alcance y las decisiones reproducibles.
+
+Archivos principales de resultados:
+
+mariscal_dataset_completo.csv
+  Tabla final con doce columnas. No incorpora columnas técnicas nuevas.
+
+mariscal_procedencia.csv
+  Una fila por celda inicialmente vacía de las siete variables. Permite
+  responder qué se puso, de dónde vino y por qué hubo cambio de método.
+
+comparacion_metodos.csv
+  Métricas de fuentes coincidentes y de pseudo-huecos. Filtrar primero por
+  experimento, variable, partición y duración antes de comparar n y errores.
+
+coeficientes_correccion.csv
+  b, muestra, período y aceptación de cada corrección. Conservar una b no
+  seleccionada sirve para demostrar que fue examinada y descartada.
+
+politica_seleccionada.csv
+  Regla por variable y duración, decidida con validación y no con prueba.
+
+bloques_faltantes.csv y soporte_huecos.csv
+  Inventario de los vacíos reales, extremos y razones para usar respaldo.
+
+bloques_ocultados.csv y validacion_por_valor.csv
+  Fechas, soportes, referencias ocultadas, predicciones y errores individuales.
+  Son la evidencia para reproducir un ejercicio de error real conocido.
+
+metricas_precipitacion.csv y acumulados_diarios_comparables.csv
+  Comportamiento horario y diario de lluvia con muestra completa declarada.
+
+auditoria_final.json
+  Dimensiones, conteos, huellas, versiones, calmas y resultados de integridad.
+
+Secuencia sugerida para explicar el código al profesor:
+  1. Mostrar un bloque real en bloques_faltantes.csv.
+  2. Identificar su variable y duración en politica_seleccionada.csv.
+  3. Buscar las celdas correspondientes en mariscal_procedencia.csv.
+  4. Reproducir su recta, sus bases de Lagrange o su externo+b con las cifras
+     guardadas, sin volver a ajustar parámetros sobre los valores estimados.
+  5. Mostrar cómo se midió el error en un bloque artificial con referencia
+     conocida. Reconocer que el vacío real no permite conocer su error exacto.
+  6. Exhibir la comprobación de conservación de todos los datos disponibles.
+
+Límites que deben acompañar la defensa:
+  - En RH, los bloques de 9 y 11 h ilustran una selección inestable: lineal
+    ganó en validación, pero perdió frente a IFS corregido en prueba. No se
+    oculta el resultado ni se cambian retrospectivamente esas reglas.
+  - Es reconstrucción histórica, no pronóstico causal. Usa observaciones
+    posteriores a un hueco y puede aplicar una corrección retrospectiva.
+  - Presión tiene solo cuatro referencias de prueba: su error de ese tramo
+    no acredita desempeño representativo de miles de celdas ausentes.
+  - Nube cuenta con poca calibración y lluvia no tiene observaciones de
+    desarrollo anteriores a 2022; no se valida internamente la verdad de sus
+    primeros años vacíos.
+  - Una celda modelada y una medición puntual tienen distinta escala espacial.
+  - Los modelos pueden compartir información con la referencia Meteostat.
+  - Un resultado sin NaN no demuestra exactitud de cada valor reconstruido.
+  - No se usa un error máximo universal 4%; las variables tienen unidades y
+    comportamientos diferentes. Las métricas se presentan con sus muestras.
+
+Las referencias verificables y la distinción entre antecedentes publicados
+y adaptaciones propias están en literatura_final.txt. En especial, la b
+global aditiva es una simplificación del proyecto: no reproduce las ventanas
+horarias, estacionales o regresiones más generales de los cuatro artículos.
