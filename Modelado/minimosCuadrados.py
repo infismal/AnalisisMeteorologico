@@ -1,4 +1,4 @@
-
+import sympy as sp
 import numpy as np
 
 
@@ -54,6 +54,7 @@ def validar_datos(matriz, tempFuturas):
 
     return matriz, tempFuturas
 
+
 def estandarizar_variables(matriz):
     """
     Función encargada de estandarizar las ocho variables meteorológicas
@@ -90,3 +91,38 @@ def estandarizar_variables(matriz):
 
     return matrizEstandarizada, medias, desviaciones
 
+
+def construir_funcion():
+    """
+    Se encarga de construir la función lineal multivariable con las ocho
+    variables meteorológicas y los nueve coeficientes a_n desconocidos.
+
+    Args:
+        No pide argumentos
+
+    Returns:
+        tuple: La función en forma simbolica, las variables meteorológicas
+        y los coeficientes a_n.
+
+    Example:
+        >>> funcion, variables, coeficientes = construir_funcion()
+        >>> len(coeficientes)
+        9
+    """
+
+    # Aqui estamos creando los símbolos de las ocho variables meteorológicas.
+    variables = sp.symbols("T H V u v P C R")
+
+    # Aquí están los nueve coeficientes que se van a calcular
+    coeficientes = sp.symbols("a0:9")
+
+    # Con el fin de seguir la estrucutra de la función
+    # primero va el coeficiente a0
+    funcion = coeficientes[0]
+
+    # Dado que ya estamos construyendo la funcion
+    # sumamos la multiplicacion del coeficiente con la variable meteorológica correspondiente.
+    for i in range(len(variables)):
+        funcion += coeficientes[i + 1] * variables[i]
+
+    return funcion, variables, coeficientes
