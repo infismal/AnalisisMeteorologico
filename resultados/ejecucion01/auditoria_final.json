@@ -1,0 +1,63 @@
+{
+  "sha256": "9418a42d0e0bf7cbd7eb506dfd0850a71007bbeb849c0a3d681551013dd04090",
+  "filas_vacias_ignoradas": 1,
+  "filas": 70128,
+  "columnas": [
+    "time",
+    "temp",
+    "rhum",
+    "prcp",
+    "snwd",
+    "wdir",
+    "wspd",
+    "wpgt",
+    "pres",
+    "tsun",
+    "cldc",
+    "coco"
+  ],
+  "faltantes_iniciales": {
+    "temp": 1131,
+    "rhum": 3397,
+    "wspd": 5,
+    "wdir": 2933,
+    "pres": 28383,
+    "cldc": 32603,
+    "prcp": 32309
+  },
+  "faltantes_finales": {
+    "temp": 0,
+    "rhum": 0,
+    "wspd": 0,
+    "wdir": 0,
+    "pres": 0,
+    "cldc": 0,
+    "prcp": 0
+  },
+  "celdas_registradas": 100761,
+  "celdas_rellenadas": 100761,
+  "observaciones_originales_modificadas": 0,
+  "fuente_original_modificada": false,
+  "metodos_aplicados": {
+    "cldc:externo_directo": 32603,
+    "prcp:externo_directo": 32309,
+    "pres:externo_directo": 27774,
+    "pres:lineal": 609,
+    "rhum:externo_aditivo_fisico": 1543,
+    "rhum:lineal": 1854,
+    "temp:externo_directo": 1114,
+    "temp:lagrange4": 17,
+    "wdir:circular": 122,
+    "wdir:externo_directo": 2811,
+    "wspd:lineal": 5
+  },
+  "calmas_direccion_marcadas": 29,
+  "calibracion": "2018-11-12/2022-12-31 UTC",
+  "validacion": "2023-2024 UTC",
+  "prueba": "2025-2026 UTC",
+  "convencion_precipitacion": "Alineación por etiqueta UTC; API suma hora precedente; extremo Meteostat no certificado.",
+  "nota_fuente": "CSV sin *_source: referencia disponible, no sensor puro acreditado.",
+  "version_numpy": "2.5.3",
+  "version_pandas": "3.0.6",
+  "sha256_resultado": "67856a0bbea3831796fee994f5b7bcf7c865c9bc961a02e20fd7aa4e974ef823"
+}

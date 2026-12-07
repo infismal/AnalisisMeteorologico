@@ -1,6 +1,11 @@
 EXPLICACIÓN TÉCNICA DEL PROGRAMA DE RECONSTRUCCIÓN MARISCAL
 Proyecto académico de Métodos Numéricos
-Fecha de la explicación: 16 de noviembre de 2026
+Resultados históricos documentados: noviembre de 2026
+Actualización de estructura y ejecución: 7 de diciembre de 2026
+
+Esta edición describe el script ORIGINAL del repositorio. Sus algoritmos no
+se modificaron: conserva sus once salidas CSV y el JSON de auditoría.
+La variante simplificada que se preparó aparte no se instaló en el repositorio.
 
 1 DE 8. QUÉ RESUELVE EL PROGRAMA Y QUÉ SE OBTUVO
 
@@ -24,7 +29,7 @@ Al excluir esa fila quedan 70.128 horas, desde 12-nov-2018 00:00 UTC hasta
 11-nov-2026 23:00 UTC. La reconstrucción ejecutada registró 100.761 celdas
 faltantes y completó las 100.761, sin modificar observaciones disponibles.
 
-Distribución exacta registrada en resultados/auditoria_final.json:
+Distribución registrada en resultados/ejecucion01/auditoria_final.json:
 
 Variable     Vacíos iniciales    Procedimiento efectivamente aplicado
 temp                 1.131      17 Lagrange; 1.114 ERA5 directo
@@ -54,72 +59,121 @@ puede combinar observaciones y estimaciones del proveedor. No se acredita
 con estos archivos que cada referencia sea una lectura instrumental pura.
 
 
-2 DE 8. PREPARACIÓN Y REPRODUCCIÓN
+2 DE 8. ESTRUCTURA ACTUAL, PARÁMETROS Y REPRODUCCIÓN
 
-Dependencias de cálculo: Python, NumPy y pandas. Las descargas utilizan
-urllib y el procesamiento auxiliar usa módulos de la biblioteca estándar:
-argparse, pathlib, hashlib, io, json, concurrent.futures y time. Los módulos
-no son métodos adicionales de reconstrucción; gestionan archivos y consultas.
+Repositorio local:
+C:\Users\adria\UNIVERSIDAD\COMPUTACION\4TO SEMESTRE\METODOS NUMERICOS\AnalisisMeteorologico
 
-La ejecución registrada empleó NumPy 2.3.5 y pandas 3.0.1. Para reproducir de
-forma estricta conviene conservar estas versiones y las respuestas de la API.
-Las operaciones matemáticas son explícitas: no se invoca una biblioteca que
-resuelva automáticamente toda la interpolación ni un modelo de aprendizaje.
+Organización utilizada por los comandos actuales:
 
-Instalación en un entorno de trabajo preparado por el usuario:
-
-python -m pip install numpy pandas
-
-Estructura mínima para reproducir desde los datos conservados:
-
-implementacion_mariscal/
-    reconstruccion_mariscal.py
+AnalisisMeteorologico/
     fuentes/
         DataSet_Orginal_Mariscal.csv
         era5.csv
         ifs.csv
-        era5_metadata.json
-        ifs_metadata.json
-        era5_2018_raw.json ... era5_2026_raw.json
-        ifs_2018_raw.json  ... ifs_2026_raw.json
+    Script_Python/
+        reconstruccion_mariscal.py
+        EXPLICACION_CODIGO.txt
+        uso_script.txt
+    resultados/
+        ejecucion01/
+            mariscal_dataset_completo.csv
+            mariscal_procedencia.csv
+            bloques_faltantes.csv
+            coeficientes_correccion.csv
+            comparacion_metodos.csv
+            politica_seleccionada.csv
+            validacion_por_valor.csv
+            bloques_ocultados.csv
+            soporte_huecos.csv
+            metricas_precipitacion.csv
+            acumulados_diarios_comparables.csv
+            auditoria_final.json
+    README.md
 
-Hay 18 respuestas anuales JSON: nueve de ERA5 y nueve de IFS, más dos JSON
-de metadatos. Son 20 JSON en total. Los dos CSV externos son era5.csv e
-ifs.csv; el tercer CSV de fuentes es la copia del original. Las respuestas
-conservadas evitan depender de revisiones posteriores del servicio.
+Estado de las carpetas anteriores
 
-Ejecutar el siguiente comando desde implementacion_mariscal, usando una
-carpeta de salida que todavía NO exista:
+DATASET y Open_Meteo siguen existiendo. No se eliminaron ni se trasladaron sus
+archivos. Se copiaron las tres entradas necesarias a fuentes; los comandos
+documentados utilizan estas copias y escriben en resultados. Se verificó que:
+    DATASET/DataSet_Orginal_Mariscal.csv coincide con el original en fuentes.
+    Open_Meteo/era5.csv e ifs.csv coinciden con los archivos de fuentes.
+    DATASET/mariscal_dataset_completo.csv coincide con el resultado de ejecucion01.
+    DATASET/Auditoría_Dataset_Completo.csv coincide con
+    resultados/ejecucion01/mariscal_procedencia.csv.
+Son duplicados de organización, no datos distintos ni nuevos cálculos.
 
-python reconstruccion_mariscal.py --original "fuentes/DataSet_Orginal_Mariscal.csv" --fuentes "fuentes" --salida "resultados_reproduccion_01"
+Entradas mínimas de una ejecución con datos locales
 
-El programa reconstruye al ejecutarse como programa principal. A diferencia
-del antiguo script de planificación, este programa definitivo no requiere
-una bandera --ejecutar. Tampoco la acepta: sus argumentos se explican abajo.
-Importar el módulo no activa el proceso porque main está protegido por la
-condición if __name__ == '__main__'.
+Se necesitan el script, el CSV original y los CSV era5.csv e ifs.csv.
+Los JSON anuales de descarga y metadatos no son necesarios cuando ambos
+CSV externos ya están preparados. Sin las opciones de descarga, el script
+no consulta Internet ni crea JSON de fuentes. Sí crea auditoria_final.json
+como uno de sus resultados de ejecución.
 
-Argumentos:
---original: ubicación del CSV original, cuya huella debe coincidir.
---fuentes: carpeta que contiene los dos CSV externos y, si se descargan,
-           las respuestas y los metadatos.
---salida: carpeta NUEVA para los resultados. Si existe, se detiene para
-          evitar sobrescribir otra ejecución.
---descargar: prepara o reconstruye las fuentes y después ejecuta el proceso.
+Dependencias y versiones
+
+El cálculo utiliza Python, NumPy y pandas. La ejecución de referencia original
+registró NumPy 2.3.5 y pandas 3.0.1. La auditoría actualmente conservada en
+resultados/ejecucion01 registra NumPy 2.5.3 y pandas 3.0.6. Ambas produjeron el
+mismo SHA-256 del dataset final, indicado en la primera sección. Esa coincidencia
+no implica que todos los archivos auxiliares sean idénticos entre versiones.
+El código no guarda en auditoria_final.json la versión del intérprete Python.
+
+Para instalar las versiones de la ejecución actualmente conservada:
+python -m pip install numpy==2.5.3 pandas==3.0.6
+
+Las descargas opcionales usan urllib y concurrent.futures. argparse, pathlib,
+hashlib, io, json y time pertenecen a la biblioteca estándar de Python.
+Estos módulos gestionan archivos o consultas; no son métodos de reconstrucción.
+Las fórmulas de interpolación y corrección se implementan explícitamente.
+
+Comando desde la raíz de AnalisisMeteorologico
+
+python ".\Script_Python\reconstruccion_mariscal.py" --original ".\fuentes\DataSet_Orginal_Mariscal.csv" --fuentes ".\fuentes" --salida ".\resultados\ejecucion_02"
+
+La guía corta con el comando y los parámetros está en Script_Python/uso_script.txt.
+Las rutas relativas suministradas se interpretan respecto de la terminal.
+Se indica expresamente la ruta de cada entrada y de la salida porque los valores
+predeterminados del script original apuntan a fuentes y resultados junto al
+propio archivo .py, dentro de Script_Python, no a la raíz del repositorio.
+
+Argumentos reales del programa
+
+--original: ruta del CSV original; el código exige que coincida su SHA-256
+            con la fuente evaluada. No admite sustituirlo silenciosamente
+            por una base de otro período o por un archivo editado.
+--fuentes: carpeta que contiene era5.csv e ifs.csv.
+--salida: carpeta NUEVA para los doce resultados. Si ya existe, el programa
+          lanza FileExistsError; no sobrescribe ni mezcla ejecuciones.
+--descargar: prepara las fuentes y después ejecuta la reconstrucción.
 --solo-descargar: prepara las fuentes y termina sin reconstruir el dataset.
 
-Ejemplo que prepara fuentes y luego reconstruye:
+La carpeta resultados puede existir como contenedor de ejecuciones. Lo que
+debe ser nuevo es el destino completo, por ejemplo resultados/ejecucion_02.
+El script crea ese destino; no se debe crearlo previamente. Si ya existe,
+puede usarse otro nombre, como ejecucion_03. La ejecución que ya se conserva
+está en resultados/ejecucion01. Sus nombres actuales no se han cambiado.
 
-python reconstruccion_mariscal.py --original "fuentes/DataSet_Orginal_Mariscal.csv" --fuentes "fuentes" --salida "resultados_reproduccion_02" --descargar
+El dataset ya está reconstruido: no hace falta volver a ejecutar el código
+para abrir o analizar el resultado de ejecucion01. Importar el módulo tampoco
+inicia los cálculos; main solo se activa al ejecutarlo como programa principal.
+No existe una opción --ejecutar en esta versión.
 
-Ejemplo para preparar únicamente fuentes:
+Descarga opcional, distinta de la ejecución local habitual
 
-python reconstruccion_mariscal.py --fuentes "fuentes" --solo-descargar
+python ".\Script_Python\reconstruccion_mariscal.py" --original ".\fuentes\DataSet_Orginal_Mariscal.csv" --fuentes ".\fuentes" --salida ".\resultados\ejecucion_descarga_01" --descargar
 
-La descarga reutiliza un JSON anual existente. --descargar no significa
-forzar su actualización: conserva la reproducibilidad de la caché. Cuando
-un JSON falta, se solicita al servicio. Una consulta nueva puede tener
-revisiones o disponibilidad distintas; debe guardarse como otra evidencia.
+Solo preparar las fuentes:
+python ".\Script_Python\reconstruccion_mariscal.py" --fuentes ".\fuentes" --solo-descargar
+
+Estas opciones pueden escribir era5.csv, ifs.csv, dieciocho respuestas anuales
+JSON (nueve por producto) y dos JSON de metadatos. Un JSON anual existente
+se reutiliza; no se fuerza su actualización. En el repositorio actual solo
+están los tres CSV necesarios en fuentes. Si se solicita descargar sin las
+respuestas anuales, se consultará el servicio y sus datos pueden haber cambiado.
+La preparación de fuentes sucede antes de comprobar que --salida es nueva;
+usar --descargar no constituye una comprobación previa sin modificaciones.
 
 
 3 DE 8. FUNCIONES DE LECTURA, DESCARGA Y TRANSFORMACIÓN
@@ -443,7 +497,7 @@ comparables fueron 3.655,1 mm originales y 4.752,0 mm modelados. Estas discrepan
 no se convierten en errores conocidos de las horas realmente ausentes.
 
 ejecutar(original_path, fuentes, salida)
-Entradas: rutas de entrada y carpeta NUEVA de resultados.
+Entradas: rutas de entrada y carpeta NUEVA de resultados (por ejemplo resultados/ejecucion_02).
 Operación: coordina lecturas, correcciones, validación, reconstrucción,
 precipitación y controles de preservación. Escribe resultados y los vuelve
 a leer como texto para comprobar la serialización exacta.
@@ -470,6 +524,17 @@ Operación: si se solicita, prepara fuentes; si se pide solo descarga termina;
 en otro caso llama ejecutar. La condición final del archivo activa main solo
 al ejecutarlo como programa. Las constantes VARIABLES, FUENTE, MAPAS y los
 cortes de partición declaran el alcance y las decisiones reproducibles.
+
+Archivos de cada ejecución (once CSV y un JSON)
+
+La carpeta vigente es resultados/ejecucion01. Todos los nombres descritos
+a continuación se interpretan dentro de esa carpeta. Las siguientes ejecuciones
+se guardan en el destino nuevo indicado con --salida.
+
+Los archivos de validación, comparación y auditoría no son copias del dataset:
+conservan evidencias distintas para explicar la selección y los errores.
+auditoria_final.json es un resumen de ejecución en texto estructurado; se puede
+abrir en VS Code. No es un archivo de entrada ni ejecuta instrucciones.
 
 Archivos principales de resultados:
 
@@ -531,7 +596,19 @@ Límites que deben acompañar la defensa:
   - No se usa un error máximo universal 4%; las variables tienen unidades y
     comportamientos diferentes. Las métricas se presentan con sus muestras.
 
-Las referencias verificables y la distinción entre antecedentes publicados
-y adaptaciones propias están en literatura_final.txt. En especial, la b
+El README.md conserva el contexto científico general. La bibliografía técnica
+ampliada denominada literatura_final.txt pertenece al paquete completo original
+de entrega y no está incluida en esta estructura del repositorio. La corrección
 global aditiva es una simplificación del proyecto: no reproduce las ventanas
-horarias, estacionales o regresiones más generales de los cuatro artículos.
+horarias, estacionales o regresiones más generales de los artículos de referencia.
+
+Alcance de esta actualización
+
+Se actualizó esta documentación para describir las rutas, parámetros y salidas
+que realmente utiliza el repositorio. No se modificaron los algoritmos, no se
+eliminaron duplicados ni se volvió a ejecutar la reconstrucción como parte de
+esta actualización. El README conserva apartados pendientes de actualización.
+
+El programa realiza reconstrucción histórica y evaluación de sus métodos.
+No calcula todavía las funciones de pronóstico a 1, 3 y 5 horas. Tampoco
+ejecuta git add, git commit o git push: esas operaciones son tareas separadas.
