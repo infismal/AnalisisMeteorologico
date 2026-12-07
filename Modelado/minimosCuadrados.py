@@ -53,3 +53,40 @@ def validar_datos(matriz, tempFuturas):
         return("Matriz o tempFuturas contienen valores faltantes o infinitos.")
 
     return matriz, tempFuturas
+
+def estandarizar_variables(matriz):
+    """
+    Función encargada de estandarizar las ocho variables meteorológicas
+    usando su media y desviación estándar.
+
+    Args:
+        matriz (array): Matriz con las ocho variables meteorológicas.
+
+    Returns:
+        tuple: Matriz estandarizada, medias y desviaciones
+        estándar de las ocho variables.
+        str: Mensaje de error si alguna desviación es cero.
+
+    Example:
+        >>> matriz = np.array([[10, 20], [12, 30], [14, 40]])
+        >>> estandarizar_variables(matriz)[0].shape
+        (3, 2)
+    """
+
+    # Aquí se calcula la media, ubico axis = 0, para que 
+    # calcule la media de cada columna, con 1, sacaría la de la fila.
+    medias = np.mean(matriz, axis=0)
+
+    # Aquí se calcula la desviación estándar
+    desviaciones = np.std(matriz, axis=0)
+
+    # Como vamos a dividir para la desviación, aquí reviso que no haya ninguna 
+    # igual a cero.
+    if np.any(desviaciones == 0):
+        return "Existen variables con desviación estándar igual a cero."
+
+    # Aquí se aplica la formula de la estandarización.
+    matrizEstandarizada = (matriz - medias) / desviaciones
+
+    return matrizEstandarizada, medias, desviaciones
+
