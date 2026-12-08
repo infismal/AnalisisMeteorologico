@@ -1,7 +1,5 @@
 import sympy as sp
 import numpy as np
-import preparar_datos
-import preparar_matrices
 
 
 def validar_datos(matriz, tempFuturas):
@@ -180,14 +178,3 @@ def minimos_cuadrados(matriz, tempFuturas):
         ecuacion = sp.Eq(derivada_parcial, 0)
         ecuaciones.append(ecuacion)
     return ecuaciones
-
-
-ruta_uv = preparar_datos.crear_csv_uv()
-ruta_original = preparar_matrices.RUTA_DATASET / "DataSet_Orginal_Mariscal.csv"
-
-datos = preparar_matrices.cargar_datos_para_matrices(ruta_uv, ruta_original)
-datos_ajuste = datos.iloc[: int(len(datos) * 0.8)]
-
-matriz, tempFuturas, _ = preparar_matrices.construir_pares(datos_ajuste, horizonte=3)
-matriz_estandarizada, medias, desviaciones = estandarizar_variables(matriz)
-print(minimos_cuadrados(matriz=matriz_estandarizada, tempFuturas=tempFuturas))

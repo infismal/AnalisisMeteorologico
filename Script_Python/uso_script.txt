@@ -7,5 +7,3 @@ donde N es el numero de ejecuccion
 --fuentes: carpeta que contiene era5.csv e ifs.csv.
 --salida: carpeta nueva donde se guardarán los resultados; no debe existir antes de ejecutar.
 
-Ruta de salida sugerida: .\resultados\ejecucion_02
-Si ya existe, utilizar otro nombre, por ejemplo ejecucion_03.

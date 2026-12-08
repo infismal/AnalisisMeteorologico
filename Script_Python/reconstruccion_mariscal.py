@@ -605,16 +605,15 @@ def ejecutar(original_path, fuentes, salida):
         raise FileExistsError("La carpeta de resultados debe ser nueva: " + str(salida))
     texto, original, meta = leer_original(original_path)
     externo = leer_fuentes(fuentes, original.index)  # type: ignore
-    coef, met_fuentes, nombres, modelos = calibrar_correcciones(original, externo)
+    _, met_fuentes, nombres, modelos = calibrar_correcciones(original, externo)
     print("Correcciones seleccionadas", nombres, flush=True)
-    met_interp, detalle, mascaras, soportes, reglas, politica = (
+    met_interp, _, _, _, reglas, politica = (
         comparar_interpolaciones(original, modelos, nombres)
     )
     print("Política de validación", politica.to_dict("records"), flush=True)
-    final, procedencia, bloques = reconstruir(
+    final, procedencia, _ = reconstruir(
         texto, original, externo, modelos, nombres, reglas
     )
-    lluvia, diarios = evaluar_lluvia(original, externo)  # type: ignore
     for c in texto.columns:
         conocidas = texto[c].ne("")
         if not final.loc[conocidas, c].equals(texto.loc[conocidas, c]):
@@ -658,8 +657,6 @@ def ejecutar(original_path, fuentes, salida):
     salida.mkdir(parents=True, exist_ok=False)
     final.to_csv(salida / "mariscal_dataset_completo.csv", index=False)
     procedencia.to_csv(salida / "mariscal_procedencia.csv", index=False)
-    bloques.to_csv(salida / "bloques_faltantes.csv", index=False)
-    coef.to_csv(salida / "coeficientes_correccion.csv", index=False)
     comparacion = pd.concat([met_fuentes, met_interp], ignore_index=True)
     comparacion["mejora_MAE_vs_referencia_pct"] = np.nan
     for _, g in comparacion.groupby(
@@ -673,12 +670,6 @@ def ejecutar(original_path, fuentes, salida):
                 100 * (base.MAE.iloc[0] - g.MAE) / base.MAE.iloc[0]
             )
     comparacion.to_csv(salida / "comparacion_metodos.csv", index=False)
-    politica.to_csv(salida / "politica_seleccionada.csv", index=False)
-    detalle.to_csv(salida / "validacion_por_valor.csv", index=False)
-    mascaras.to_csv(salida / "bloques_ocultados.csv", index=False)
-    soportes.to_csv(salida / "soporte_huecos.csv", index=False)
-    lluvia.to_csv(salida / "metricas_precipitacion.csv", index=False)
-    diarios.to_csv(salida / "acumulados_diarios_comparables.csv", index=False)
     # Verificación adicional de la serialización y de las observaciones intactas.
     disco = pd.read_csv(
         salida / "mariscal_dataset_completo.csv", dtype=str, keep_default_na=False
@@ -688,9 +679,6 @@ def ejecutar(original_path, fuentes, salida):
     meta["sha256_resultado"] = hashlib.sha256(
         (salida / "mariscal_dataset_completo.csv").read_bytes()
     ).hexdigest()
-    (salida / "auditoria_final.json").write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
     print(json.dumps(meta, ensure_ascii=False, indent=2), flush=True)
     return meta
 

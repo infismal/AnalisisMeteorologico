@@ -1,11 +1,11 @@
 EXPLICACIÓN TÉCNICA DEL PROGRAMA DE RECONSTRUCCIÓN MARISCAL
 Proyecto académico de Métodos Numéricos
 Resultados históricos documentados: noviembre de 2026
-Actualización de estructura y ejecución: 7 de diciembre de 2026
+Actualización de estructura y ejecución: 8 de diciembre de 2026
 
-Esta edición describe el script ORIGINAL del repositorio. Sus algoritmos no
-se modificaron: conserva sus once salidas CSV y el JSON de auditoría.
-La variante simplificada que se preparó aparte no se instaló en el repositorio.
+Las nuevas reconstrucciones guardan mariscal_dataset_completo.csv,
+mariscal_procedencia.csv y comparacion_metodos.csv. Los archivos adicionales
+descritos aquí pertenecen a la ejecución histórica resultados/ejecucion01.
 
 1 DE 8. QUÉ RESUELVE EL PROGRAMA Y QUÉ SE OBTUVO
 
@@ -64,7 +64,7 @@ con estos archivos que cada referencia sea una lectura instrumental pura.
 Repositorio local:
 C:\Users\adria\UNIVERSIDAD\COMPUTACION\4TO SEMESTRE\METODOS NUMERICOS\AnalisisMeteorologico
 
-Organización utilizada por los comandos actuales:
+Estructura usada por el comando y ejemplo de una nueva salida
 
 AnalisisMeteorologico/
     fuentes/
@@ -76,19 +76,11 @@ AnalisisMeteorologico/
         EXPLICACION_CODIGO.txt
         uso_script.txt
     resultados/
-        ejecucion01/
+        ejecucion01/  (ejecución histórica)
+        ejecucion_02/  (ejemplo de una nueva salida)
             mariscal_dataset_completo.csv
             mariscal_procedencia.csv
-            bloques_faltantes.csv
-            coeficientes_correccion.csv
             comparacion_metodos.csv
-            politica_seleccionada.csv
-            validacion_por_valor.csv
-            bloques_ocultados.csv
-            soporte_huecos.csv
-            metricas_precipitacion.csv
-            acumulados_diarios_comparables.csv
-            auditoria_final.json
     README.md
 
 Estado de las carpetas anteriores
@@ -107,9 +99,8 @@ Entradas mínimas de una ejecución con datos locales
 
 Se necesitan el script, el CSV original y los CSV era5.csv e ifs.csv.
 Los JSON anuales de descarga y metadatos no son necesarios cuando ambos
-CSV externos ya están preparados. Sin las opciones de descarga, el script
-no consulta Internet ni crea JSON de fuentes. Sí crea auditoria_final.json
-como uno de sus resultados de ejecución.
+CSV externos ya están preparados. Una ejecución con fuentes locales guarda
+los tres CSV de resultados e imprime el resumen de auditoría en consola.
 
 Dependencias y versiones
 
@@ -118,7 +109,7 @@ registró NumPy 2.3.5 y pandas 3.0.1. La auditoría actualmente conservada en
 resultados/ejecucion01 registra NumPy 2.5.3 y pandas 3.0.6. Ambas produjeron el
 mismo SHA-256 del dataset final, indicado en la primera sección. Esa coincidencia
 no implica que todos los archivos auxiliares sean idénticos entre versiones.
-El código no guarda en auditoria_final.json la versión del intérprete Python.
+El resumen en consola registra las versiones de NumPy y pandas.
 
 Para instalar las versiones de la ejecución actualmente conservada:
 python -m pip install numpy==2.5.3 pandas==3.0.6
@@ -144,8 +135,8 @@ Argumentos reales del programa
             con la fuente evaluada. No admite sustituirlo silenciosamente
             por una base de otro período o por un archivo editado.
 --fuentes: carpeta que contiene era5.csv e ifs.csv.
---salida: carpeta NUEVA para los doce resultados. Si ya existe, el programa
-          lanza FileExistsError; no sobrescribe ni mezcla ejecuciones.
+--salida: carpeta nueva para los tres CSV. Si ya existe, el programa lanza
+          FileExistsError y se puede elegir un nombre para otra ejecución.
 --descargar: prepara las fuentes y después ejecuta la reconstrucción.
 --solo-descargar: prepara las fuentes y termina sin reconstruir el dataset.
 
@@ -302,7 +293,12 @@ RH mejoró MAE 21,8804% y velocidad 33,8484% en esa validación. Dirección y
 precipitación no reciben corrección aditiva escalar. No debe informarse b=0
 como si se hubiera estimado una corrección en esas dos variables: no aplica.
 
-coeficientes_correccion.csv registra b, n y primera/última fecha de calibración.
+La tabla interna de coeficientes guarda b, n y las fechas de calibración.
+En ejecucion01 se guardó como coeficientes_correccion.csv. Las ejecuciones
+actuales muestran los métodos externos elegidos en la línea «Correcciones
+seleccionadas» de la consola. Las métricas de las candidatas quedan en
+comparacion_metodos.csv con experimento=fuente_coincidente.
+
 El campo ajustes_fisicos_calibracion cuenta diferencias introducidas por la
 transformación sobre valores externos finitos del período, no solo los pares
 originales usados para ajustar b. Incluye redondeo de nube: 36.264 en cldc no
@@ -406,8 +402,11 @@ Operación: añade la estimación externa a cada objetivo ya ocultado y excluye
 de TODOS los candidatos el objetivo sin cobertura externa. Así, una comparación
 no se beneficia de evaluar menos casos difíciles. Reúne las métricas para
 lineal, Lagrange o circular y la fuente de respaldo sobre los mismos objetivos.
-Salidas: comparación agregada, detalle por valor, máscaras, soporte, reglas
-por variable y duración, y politica_seleccionada.csv.
+La función devuelve en memoria la comparación agregada, el detalle por valor,
+los bloques ocultados, el soporte de los huecos reales y las reglas elegidas.
+La comparación agregada se incorpora a comparacion_metodos.csv. La regla de
+cada variable y duración aparece en «Política de validación» en la consola
+y se usa al rellenar los huecos reales.
 
 La regla gana por menor MAE en validación 2023-2024; RMSE resuelve un empate
 de MAE y el nombre del método resuelve un empate final de manera reproducible.
@@ -458,7 +457,8 @@ Operación: copia el texto original y recorre SOLO bloques vacíos originales.
 Consulta la regla de su variable y duración; si la interpolación elegida no
 tiene soporte, usa la fuente externa seleccionada y registra el motivo.
 Si tampoco hay dato externo finito, deja pendiente; nunca fabrica cero.
-Salidas: dataset final en memoria, procedencia de cada celda y tabla de bloques.
+La función devuelve el dataset final, la procedencia por celda y la tabla
+interna de bloques. El dataset y la procedencia se exportan como CSV.
 
 En temperatura se comprueba otra vez el contexto de cuatro horas por lado.
 En dirección se exige velocidad original positiva en los extremos y dentro
@@ -477,13 +477,18 @@ valor externo sin corregir cuando corresponde, motivo de fallback, estado,
 calma, oscilación de Lagrange, nodos originales y error_real=desconocido.
 Los nodos incluyen tiempo, posición relativa y valor para reproducir la suma.
 
-evaluar_lluvia(original, externo)
-Entradas: lluvia original y modelada horaria, en mm y alineada por UTC.
+Evaluación de lluvia de la ejecución histórica
+
+La función auxiliar evaluar_lluvia(original, externo) recibe precipitación
+original y modelada en mm por hora, alineadas en UTC. En la ejecución histórica
+sirvió para revisar errores de la fuente IFS antes de interpretar el relleno.
 Operación: calcula métricas para todas las horas comparables, las lluviosas
 (referencia>0) y las secas (referencia=0). Registra qué proporción tiene lluvia
 modelada. Agrupa por día UTC y compara acumulados solo si existen 24 pares
 original-modelo válidos. Una suma de horas incompletas no se llama total diario.
-Salidas: metricas_precipitacion.csv y acumulados_diarios_comparables.csv.
+Los informes de lluvia quedaron guardados en ejecucion01. En el flujo actual,
+la precipitación se reconstruye con IFS y su origen queda registrado por celda
+en mariscal_procedencia.csv.
 
 Open-Meteo ya entrega un total de la hora precedente: no se vuelven a restar
 acumulados consecutivos. Meteostat documenta total horario, pero el CSV no
@@ -498,10 +503,9 @@ no se convierten en errores conocidos de las horas realmente ausentes.
 
 ejecutar(original_path, fuentes, salida)
 Entradas: rutas de entrada y carpeta NUEVA de resultados (por ejemplo resultados/ejecucion_02).
-Operación: coordina lecturas, correcciones, validación, reconstrucción,
-precipitación y controles de preservación. Escribe resultados y los vuelve
-a leer como texto para comprobar la serialización exacta.
-Salida: metadatos y archivos finales.
+Coordina la lectura, la corrección, la validación y la reconstrucción.
+Escribe los tres CSV y vuelve a leer el dataset final como texto para comprobar
+su serialización. Luego imprime los metadatos de auditoría en consola.
 
 Invariantes comprobados: mismas 70.128 filas horarias; mismas doce columnas y
 orden; ningún dato originalmente disponible de ninguna columna cambiado;
@@ -510,10 +514,8 @@ una fila de procedencia por celda originalmente vacía seleccionada; conteo de
 pendientes visible. La auditoría registrada acredita cero modificaciones y
 cero pendientes finales de las siete variables.
 
-La exportación no es una transacción indivisible: una interrupción del disco
-podría dejar una carpeta parcial. auditoria_final.json se escribe después de
-exportar y releer el resultado, de modo que su presencia identifica el cierre
-correcto de esta ejecución, junto con los controles y huellas que contiene.
+Una interrupción del disco puede dejar una carpeta parcial. El script imprime
+el resumen de auditoría después de releer el dataset y calcular su huella.
 
 
 8 DE 8. ARCHIVOS PARA LA DEFENSA Y CÓMO INTERPRETARLOS
@@ -525,18 +527,9 @@ en otro caso llama ejecutar. La condición final del archivo activa main solo
 al ejecutarlo como programa. Las constantes VARIABLES, FUENTE, MAPAS y los
 cortes de partición declaran el alcance y las decisiones reproducibles.
 
-Archivos de cada ejecución (once CSV y un JSON)
+Archivos de una ejecución actual
 
-La carpeta vigente es resultados/ejecucion01. Todos los nombres descritos
-a continuación se interpretan dentro de esa carpeta. Las siguientes ejecuciones
-se guardan en el destino nuevo indicado con --salida.
-
-Los archivos de validación, comparación y auditoría no son copias del dataset:
-conservan evidencias distintas para explicar la selección y los errores.
-auditoria_final.json es un resumen de ejecución en texto estructurado; se puede
-abrir en VS Code. No es un archivo de entrada ni ejecuta instrucciones.
-
-Archivos principales de resultados:
+La carpeta nueva indicada con --salida contiene estos tres CSV.
 
 mariscal_dataset_completo.csv
   Tabla final con doce columnas. No incorpora columnas técnicas nuevas.
@@ -546,8 +539,17 @@ mariscal_procedencia.csv
   responder qué se puso, de dónde vino y por qué hubo cambio de método.
 
 comparacion_metodos.csv
-  Métricas de fuentes coincidentes y de pseudo-huecos. Filtrar primero por
-  experimento, variable, partición y duración antes de comparar n y errores.
+  Guarda n, MAE, RMSE, sesgo y mejora porcentual del MAE. Filtrar primero por
+  experimento, variable, partición y duración para comparar la misma muestra.
+  fuente_coincidente compara Open-Meteo con los registros disponibles.
+  hueco_oculto compara métodos sobre valores conocidos retirados a propósito.
+
+La consola muestra los métodos externos elegidos y la política de validación
+por variable y duración. Al final imprime los recuentos de faltantes antes y
+después, cuántas celdas se rellenaron, cuántas observaciones originales se
+modificaron y las huellas SHA-256 del archivo original y del resultado.
+
+Informes auxiliares conservados en resultados/ejecucion01
 
 coeficientes_correccion.csv
   b, muestra, período y aceptación de cada corrección. Conservar una b no
@@ -569,15 +571,21 @@ metricas_precipitacion.csv y acumulados_diarios_comparables.csv
 auditoria_final.json
   Dimensiones, conteos, huellas, versiones, calmas y resultados de integridad.
 
-Secuencia sugerida para explicar el código al profesor:
-  1. Mostrar un bloque real en bloques_faltantes.csv.
-  2. Identificar su variable y duración en politica_seleccionada.csv.
-  3. Buscar las celdas correspondientes en mariscal_procedencia.csv.
-  4. Reproducir su recta, sus bases de Lagrange o su externo+b con las cifras
-     guardadas, sin volver a ajustar parámetros sobre los valores estimados.
-  5. Mostrar cómo se midió el error en un bloque artificial con referencia
-     conocida. Reconocer que el vacío real no permite conocer su error exacto.
-  6. Exhibir la comprobación de conservación de todos los datos disponibles.
+Ejemplo para explicar una reconstrucción con los tres archivos actuales
+
+  1. En mariscal_procedencia.csv, buscar rhum para el 11 de octubre de 2020.
+     Las filas de 01:00 y 02:00 UTC pertenecen al mismo bloque de 2 horas y
+     registran que se aplicó interpolación lineal.
+  2. Consultar nodos_originales_json en esas filas. Los extremos son 44 % a
+     las 00:00 UTC y 69 % a las 03:00 UTC. La diferencia de 25 puntos se
+     reparte en 3 intervalos. Así se obtienen 52,3333 % y 60,6667 %.
+  3. Comprobar esos dos valores en mariscal_dataset_completo.csv.
+  4. En comparacion_metodos.csv, filtrar experimento=hueco_oculto,
+     variable=rhum, particion=validacion y duracion_h=2. Ahí se compara el
+     error de la interpolación lineal con el de la fuente externa sobre las
+     mismas horas ocultadas. Para el hueco real, error_real=desconocido.
+  5. Mostrar el resumen de auditoría al final de la ejecución. El resultado
+     verificado conserva todas las observaciones que estaban disponibles.
 
 Límites que deben acompañar la defensa:
   - En RH, los bloques de 9 y 11 h ilustran una selección inestable: lineal
@@ -604,11 +612,10 @@ horarias, estacionales o regresiones más generales de los artículos de referen
 
 Alcance de esta actualización
 
-Se actualizó esta documentación para describir las rutas, parámetros y salidas
-que realmente utiliza el repositorio. No se modificaron los algoritmos, no se
-eliminaron duplicados ni se volvió a ejecutar la reconstrucción como parte de
-esta actualización. El README conserva apartados pendientes de actualización.
+La versión de tres salidas se verificó en una carpeta temporal con las
+fuentes locales. Los tres CSV coincidieron byte por byte con sus equivalentes
+de resultados/ejecucion01. El resultado conservó las 70.128 filas y las
+100.761 celdas rellenadas, con cero observaciones originales modificadas.
 
-El programa realiza reconstrucción histórica y evaluación de sus métodos.
-No calcula todavía las funciones de pronóstico a 1, 3 y 5 horas. Tampoco
-ejecuta git add, git commit o git push: esas operaciones son tareas separadas.
+Este documento describe el script de reconstrucción. El dataset completo
+sirve después como entrada para la preparación del pronóstico en Modelado.
