@@ -1,6 +1,7 @@
 Desde la raíz de AnalisisMeteorologico:
 
-python ".\Script_Python\reconstruccion_mariscal.py" --original ".\fuentes\DataSet_Orginal_Mariscal.csv" --fuentes ".\fuentes" --salida ".\resultados\ejecucion_02"
+python ".\Script_Python\reconstruccion_mariscal.py" --original ".\fuentes\DataSet_Orginal_Mariscal.csv" --fuentes ".\fuentes" --salida ".\resultados\ejecucionN"
+donde N es el numero de ejecuccion
 
 --original: ruta del CSV original incompleto.
 --fuentes: carpeta que contiene era5.csv e ifs.csv.
