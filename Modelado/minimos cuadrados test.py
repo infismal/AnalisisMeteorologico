@@ -178,18 +178,4 @@ def minimos_cuadrados(matriz, tempFuturas):
         derivada_parcial = sp.diff(sumatoria_reducida, coeficiente)
         ecuacion = sp.Eq(derivada_parcial, 0)
         ecuaciones.append(ecuacion)
-
-    solucion = sp.solve(ecuaciones, coeficientes, dict=True)[0]
-    if len(solucion) != len(coeficientes):
-        raise ValueError("No se obtuvo una solución única para los nueve coeficientes.")
-
-    # 5. Evaluamos la suma de errores con la solución racional. Para devolver
-    #    la fórmula, convertimos los coeficientes a números de punto flotante.
-    error_total = float(sumatoria_reducida.subs(solucion))
-    valores_decimales = {}
-    for coeficiente in coeficientes:
-        valores_decimales[coeficiente] = float(solucion[coeficiente])
-
-    valores = np.array(list(valores_decimales.values()))
-    funcion_ajustada = funcion.subs(valores_decimales)
-    return valores, funcion_ajustada, error_total
+    return ecuaciones
