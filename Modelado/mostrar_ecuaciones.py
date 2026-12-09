@@ -81,8 +81,10 @@ def tabla_ecuaciones(horizonte=3):
         escritor.writerow(["tiempo_segundos", f"{segundos:.3f}"])
 
 
-    print(f"\nTiempo total de preparación y cálculo: {segundos:.3f} s")
-    print(f"CSV guardado en {ruta_csv}")
+    print(f"\nTiempo de preparación, cálculo y exportación: {segundos:.3f} s")
+    print(f"CSV de ecuaciones: {ruta_csv}")
+    print(f"CSV de ejecución: {ruta_metricas}")
+
     return ecuaciones
 
 
