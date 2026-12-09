@@ -28,7 +28,6 @@ def tabla_ecuaciones(horizonte=3):
     matriz_estandarizada, _, _ = escala
 
     ecuaciones = minimos_cuadrados(matriz_estandarizada, tempFuturas)
-    segundos = perf_counter() - inicio
 
     # Cada ecuación se muestra como nueve coeficientes y su lado derecho b.
     _, _, incognitas = construir_funcion()
@@ -63,9 +62,29 @@ def tabla_ecuaciones(horizonte=3):
         escritor = writer(archivo)
         escritor.writerow(encabezados)
         escritor.writerows(filas)
+    
 
-    print(f"\nTiempo total de preparación y cálculo: {segundos:.3f} s")
-    print(f"CSV guardado en {ruta_csv}")
+    # Refactory: ahora ubicamos el tiempo ya cuando se exportan las ecuaciones
+    segundos = perf_counter() - inicio
+
+    # Con el fin de llevar un registro del tiempo de ejcucución, guardamos la info por separado
+    ruta_metricas = ruta_csv.with_name(
+        f"ejecucion_{horizonte}h.csv"
+    )
+
+    with ruta_metricas.open("w", encoding="utf-8", newline="") as archivo:
+        escritor = writer(archivo)
+        escritor.writerow(["metrica", "valor"])
+        escritor.writerow(["horizonte_horas", horizonte])
+        escritor.writerow(["registros_ajuste", len(matriz)])
+        escritor.writerow(["ecuaciones_generadas", len(ecuaciones)])
+        escritor.writerow(["tiempo_segundos", f"{segundos:.3f}"])
+
+
+    print(f"\nTiempo de preparación, cálculo y exportación: {segundos:.3f} s")
+    print(f"CSV de ecuaciones: {ruta_csv}")
+    print(f"CSV de ejecución: {ruta_metricas}")
+
     return ecuaciones
 
 
